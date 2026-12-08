@@ -3,7 +3,7 @@
 Write simple, explicit code that follows the patterns below. Prefer readable over clever or short. If a task needs a library or pattern not listed here, ask before using it. The build order is in `PLAN.md`.
 
 ## Stack
-Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · Django · Django REST Framework · Psycopg3 · requests · React · Vite · React Router DOM · axios · React Bootstrap / Bootstrap (and/or Tailwind)
+Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · Django · Django REST Framework · Psycopg3 · dj-database-url · django-cors-headers · requests · React · Vite · React Router DOM · axios · React Bootstrap / Bootstrap (and/or Tailwind)
 
 ## Project structure
 - Backend apps: `user_app` (custom user + auth), `workout_app` (Workout, Set), `api_app` (third-party APIs: wger, YouTube)
