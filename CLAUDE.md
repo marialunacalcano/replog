@@ -3,7 +3,7 @@
 Write simple, explicit code that follows the patterns below. Prefer readable over clever or short. If a task needs a library or pattern not listed here, ask before using it. The build order is in `PLAN.md`.
 
 ## Stack
-Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · Django · Django REST Framework · Psycopg3 · dj-database-url · django-cors-headers · requests · React · Vite · React Router DOM · axios · React Bootstrap / Bootstrap (and/or Tailwind)
+Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · Django · Django REST Framework · Psycopg3 · dj-database-url · django-cors-headers · requests · React · Vite · React Router DOM · axios · Tailwind CSS
 
 ## Project structure
 - Backend apps: `user_app` (custom user + auth), `workout_app` (Workout, Set), `api_app` (third-party APIs: wger, YouTube)
@@ -43,8 +43,12 @@ Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · Django · Django R
 - Redirect guard in `App.jsx`: `useEffect` with `useNavigate` + `useLocation`.
 - After a successful API call, update state directly (add / replace / remove the item) instead of refetching.
 
+## Design
+- The frontend follows `DESIGN.md` (colors, fonts, components, Tailwind classes) and the mockup images in `design/` (one per screen).
+- Inputs use at least 16px text (`text-base` or larger) so phones don't zoom in on focus.
+
 ## Not used in this project
-ViewSets, routers, generic views, mixins, JWT / SimpleJWT, Celery, signals, GraphQL, Redux, Zustand, React Query, TypeScript, Context API, class components, `fetch`, axios interceptors, styled-components.
+ViewSets, routers, generic views, mixins, JWT / SimpleJWT, Celery, signals, GraphQL, Redux, Zustand, React Query, TypeScript, Context API, class components, `fetch`, axios interceptors, styled-components, React Bootstrap / Bootstrap.
 
 ## Redis, Nginx HTTPS, Certbot
 Use the simplest documented setup, in as few lines as possible, and explain what it does when you add it.
