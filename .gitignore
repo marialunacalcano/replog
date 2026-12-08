@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+staticfiles/
+
+# Node / Vite
+node_modules/
+dist/
+
+# OS
+.DS_Store

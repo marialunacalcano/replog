@@ -1,0 +1,9 @@
+django
+djangorestframework
+psycopg[binary]
+requests
+python-dotenv
+dj-database-url
+django-cors-headers
+redis
+gunicorn
