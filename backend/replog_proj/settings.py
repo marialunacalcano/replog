@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'rest_framework.authtoken',
     'corsheaders',
     'user_app',
+    'workout_app',
 ]
 
 AUTH_USER_MODEL = "user_app.User"
