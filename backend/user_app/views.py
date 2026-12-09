@@ -40,8 +40,10 @@ class LogIn(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response({"email": user.email, "token": token.key}, status=status.HTTP_200_OK)
+        # Make sure a token exists, then return the same fields as sign-up
+        Token.objects.get_or_create(user=user)
+        serializer = UserSerializer(user)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class LogOut(APIView):

@@ -1,4 +1,32 @@
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
+@import "tailwindcss";
+
+/* Design tokens from DESIGN.md: each --color-x becomes bg-x, text-x, border-x */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: #0D0F12;
+  --color-surface: #191D23;
+  --color-elevated: #22272E;
+  --color-foreground: #F8FAFC;
+  --color-muted: #9CA3AF;
+  --color-accent: #B5F23D;
+  --color-accent-hover: #C4F568;
+  --color-accent-pressed: #9DD72F;
+  --color-border: #2D333B;
+  --color-input-border: #626B78;
+  --color-success: #22C55E;
+  --color-danger: #EF4444;
+  --color-danger-hover: #F87171;
+  --shadow-card: 0 2px 8px rgb(0 0 0 / 20%);
+  --shadow-elevated: 0 8px 24px rgb(0 0 0 / 30%);
+  --shadow-modal: 0 16px 48px rgb(0 0 0 / 45%);
+}
+
+@layer base {
+  :root { color-scheme: dark; }
+  body { @apply bg-background text-foreground font-sans antialiased; min-height: 100dvh; margin: 0; }
+  button:not(:disabled) { cursor: pointer; }
+  button:focus-visible, a:focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-background;
+  }
+  ::selection { @apply bg-accent text-background; }
 }

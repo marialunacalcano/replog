@@ -62,6 +62,9 @@ class UserTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["email"], "maria@replog.com")
         self.assertEqual(response.data["token"], self.token.key)
+        self.assertEqual(response.data["id"], self.user.id)
+        self.assertEqual(response.data["preferred_unit"], "kg")
+        self.assertNotIn("password", response.data)
 
     def test_login_wrong_password(self):
         self.client.credentials()
