@@ -1,24 +1,23 @@
 import { useState } from "react";
-import { Check, Pencil, Trash2 } from "lucide-react";
+import { Check } from "lucide-react";
 import ConfirmModal from "./ConfirmModal.jsx";
 import ErrorMessage from "./ErrorMessage.jsx";
 import SetForm from "./SetForm.jsx";
-import { iconButton, iconButtonDanger } from "./styles.js";
+import SetMenu from "./SetMenu.jsx";
 import { formatWeight } from "../utilities.jsx";
 
-// Same columns as the heading row in ExerciseSection.
-// Mobile: set, reps, weight, done on line 1; unit and actions on line 2.
-// Desktop: one line; `lg:contents` lets line 2's items join the main grid.
+// One line on every screen size: Set # | Reps | Weight | Done | ⋯ (same columns as the heading in ExerciseSection)
 export const setGrid =
-  "grid grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px] items-center gap-2 " +
-  "lg:grid-cols-[48px_minmax(0,1fr)_minmax(0,1fr)_80px_96px_112px] lg:gap-3";
+  "grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_48px_48px] items-center gap-2 " +
+  "lg:grid-cols-[48px_minmax(0,1fr)_minmax(0,1fr)_64px_64px] lg:gap-3";
 
 const valueBox =
-  "flex h-12 min-w-0 items-center justify-center rounded-lg border border-input-border bg-background " +
-  "text-xl font-semibold tabular-nums";
+  "flex h-12 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-input-border " +
+  "bg-background text-lg sm:text-xl font-semibold tabular-nums"; // 18px on phones so "102.5 kg" fits
 
+// showUnit: the exercise mixes kg and lb, so each weight shows its own unit ("20 lb").
 // onToggle / onUpdate / onDelete return an error message, or null when they worked.
-export default function SetRow({ set, number, onToggle, onUpdate, onDelete }) {
+export default function SetRow({ set, number, showUnit, onToggle, onUpdate, onDelete }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -57,34 +56,27 @@ export default function SetRow({ set, number, onToggle, onUpdate, onDelete }) {
   return (
     <li className={`rounded-lg border p-2 ${rowColors}`}>
       <div className={setGrid}>
-        <span className="text-center text-base font-semibold lg:order-1">
+        <span className="text-center text-base font-semibold">
           <span className="sr-only">Set </span>{number}
         </span>
-        <span className={`${valueBox} lg:order-2`}>
+        <span className={valueBox}>
           <span className="sr-only">Reps </span>{set.reps}
         </span>
-        <span className={`${valueBox} lg:order-3`}>
+        <span className={valueBox}>
           <span className="sr-only">Weight </span>{formatWeight(set.weight)}
+          {/* Screen readers always hear the unit; sighted users see it here or in the heading */}
+          <span className={showUnit ? "text-xs font-medium text-muted" : "sr-only"}>{set.unit}</span>
         </span>
-        <label className="flex size-12 cursor-pointer items-center justify-center lg:order-5 lg:justify-self-center">
+        {/* 48px hit area around the 32px box */}
+        <label className="flex size-12 cursor-pointer items-center justify-center justify-self-center">
           <input type="checkbox" checked={set.completed} onChange={handleToggle} disabled={toggling}
             aria-label={`Completed, ${setLabel}`} className="peer sr-only" />
           <span className={`flex size-8 items-center justify-center rounded-lg border peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background peer-disabled:opacity-40 ${set.completed ? "border-accent bg-accent text-background" : "border-input-border"}`}>
             {set.completed && <Check aria-hidden="true" className="size-5" strokeWidth={3} />}
           </span>
         </label>
-        <div className="col-span-4 flex items-center justify-end gap-1 lg:contents">
-          <span className="mr-auto pl-2 text-sm text-muted lg:order-4 lg:mr-0 lg:pl-0 lg:text-center">
-            <span className="sr-only">Unit </span>{set.unit}
-          </span>
-          <div className="flex justify-end gap-1 lg:order-6">
-            <button type="button" onClick={() => setEditing(true)} aria-label={`Edit ${setLabel}`} className={iconButton}>
-              <Pencil aria-hidden="true" className="size-5" />
-            </button>
-            <button type="button" onClick={() => setConfirming(true)} aria-label={`Delete ${setLabel}`} className={iconButtonDanger}>
-              <Trash2 aria-hidden="true" className="size-5" />
-            </button>
-          </div>
+        <div className="justify-self-center">
+          <SetMenu description={setLabel} onEdit={() => setEditing(true)} onDelete={() => setConfirming(true)} />
         </div>
       </div>
       <ErrorMessage message={error} />

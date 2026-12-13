@@ -8,9 +8,10 @@ import { iconButton } from "./styles.js";
 // It scrolls on its own (overscroll-contain stops that scroll passing to the page), and the
 // backdrop has no blur: iOS Safari can misplace taps on layers drawn over a backdrop-filter.
 // `centered` keeps it in the middle on phones too: only for dialogs without text fields
-// (the delete confirmation), where the keyboard never opens.
-export default function Modal({ title, onClose, children, centered = false }) {
+// (the delete confirmation), where the keyboard never opens. `wide` fits a video on large screens.
+export default function Modal({ title, onClose, children, centered = false, wide = false }) {
   const placement = centered ? "m-auto" : "mx-auto mt-[max(1rem,env(safe-area-inset-top))] mb-auto sm:my-auto";
+  const maxWidth = wide ? "max-w-3xl" : "max-w-md";
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -33,7 +34,7 @@ export default function Modal({ title, onClose, children, centered = false }) {
 
   return (
     <dialog ref={dialogRef} onCancel={handleCancel} aria-labelledby={titleId}
-      className={`${placement} w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-border bg-surface p-6 text-foreground shadow-modal backdrop:bg-black/70`}>
+      className={`${placement} w-[calc(100%-2rem)] ${maxWidth} max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-border bg-surface p-6 text-foreground shadow-modal backdrop:bg-black/70`}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <h2 id={titleId} className="pt-2 text-xl font-semibold">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className={`${iconButton} -mr-3 -mt-1`}>

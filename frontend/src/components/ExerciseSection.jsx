@@ -1,16 +1,21 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
 import { CirclePlay, Dumbbell, Plus } from "lucide-react";
 import ErrorMessage from "./ErrorMessage.jsx";
+import Modal from "./Modal.jsx";
 import SetRow, { setGrid } from "./SetRow.jsx";
+import VideoEmbed from "./VideoEmbed.jsx";
 import { buttonAccentOutline, card, textLink } from "./styles.js";
 
 // One exercise in a workout: its heading, its sets in order, and "+ Add set".
-// exerciseId (the wger id, or null for a custom name) adds a "Form video" link to the exercise page.
+// exerciseId (the wger id, or null for a custom name) adds a "Form video" button that plays the video
+// in a modal, so the workout stays where it was. The video is only requested when the modal opens.
 // onAddSet(lastSet) returns an error message, or null when it worked.
 export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onToggle, onUpdate, onDelete }) {
-  const location = useLocation();
   const [adding, setAdding] = useState(false);
+  const [watching, setWatching] = useState(false);
+  // One unit for every set -> "Weight (lb)" in the heading; mixed -> each weight shows its unit
+  const units = new Set(sets.map((set) => set.unit));
+  const sharedUnit = units.size === 1 ? sets[0].unit : null;
   const [error, setError] = useState("");
 
   const handleAddSet = async () => {
@@ -31,26 +36,24 @@ export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onTo
           {name}
         </h3>
         {exerciseId && (
-          <Link to={`/exercises/${exerciseId}`} state={{ backTo: location.pathname, backLabel: "Workout" }}
-            aria-label={`Form video for ${name}`} className={textLink}>
+          <button type="button" onClick={() => setWatching(true)} aria-label={`Form video for ${name}`} className={textLink}>
             <CirclePlay aria-hidden="true" className="size-5" />
             Form video
-          </Link>
+          </button>
         )}
       </div>
 
       <div aria-hidden="true" className={`${setGrid} px-2 text-xs font-medium text-muted`}>
-        <span className="text-center lg:order-1">Set</span>
-        <span className="text-center lg:order-2">Reps</span>
-        <span className="text-center lg:order-3">Weight</span>
-        <span className="hidden text-center lg:order-4 lg:block">Unit</span>
-        <span className="text-center lg:order-5">Done</span>
-        <span className="hidden text-right lg:order-6 lg:block lg:pr-4">Actions</span>
+        <span className="text-center">Set</span>
+        <span className="text-center">Reps</span>
+        <span className="text-center">{sharedUnit ? `Weight (${sharedUnit})` : "Weight"}</span>
+        <span className="text-center">Done</span>
+        <span />
       </div>
 
       <ul className="space-y-2">
         {sets.map((set, index) => (
-          <SetRow key={set.id} set={set} number={index + 1} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
+          <SetRow key={set.id} set={set} number={index + 1} showUnit={!sharedUnit} onToggle={onToggle} onUpdate={onUpdate} onDelete={onDelete} />
         ))}
       </ul>
 
@@ -59,6 +62,12 @@ export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onTo
         <Plus aria-hidden="true" className="size-5" />
         {adding ? "Adding…" : "Add set"}
       </button>
+
+      {watching && (
+        <Modal title={`${name} form video`} onClose={() => setWatching(false)} centered wide>
+          <VideoEmbed wgerId={exerciseId} exerciseName={name} />
+        </Modal>
+      )}
     </section>
   );
 }

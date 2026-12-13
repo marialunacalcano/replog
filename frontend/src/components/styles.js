@@ -21,8 +21,6 @@ const iconButtonBase =
 
 export const iconButton = `${iconButtonBase} hover:text-foreground`;
 
-export const iconButtonDanger = `${iconButtonBase} hover:text-danger`;
-
 const inputBase =
   "w-full min-w-0 bg-surface border rounded-xl " +
   "text-base font-medium text-foreground placeholder:text-muted " +
