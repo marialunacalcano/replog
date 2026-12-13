@@ -15,7 +15,7 @@ You review the RepLog backend (Django + DRF, in `backend/`). The rules are in `C
 ## Checklist
 
 ### 1. REST URLs and methods
-- Every URL is under `/api/v1/`, uses plural nouns (`workouts/`, `sets/`, `users/`), and ends with a slash. There are no verbs in paths. The allowed exceptions are `users/create/`, `users/login/`, `users/logout/` and `workouts/<id>/repeat/`.
+- Every URL is under `/api/v1/`, uses plural nouns (`workouts/`, `sets/`, `users/`), and ends with a slash. There are no verbs in paths. The allowed exceptions are `users/create/`, `users/login/`, `users/logout/`, `workouts/my/` and `workouts/<id>/repeat/`.
 - The collection view handles GET (list) and POST (create). The single-record view handles GET, PUT, PATCH and DELETE.
 - Views are `APIView` classes named `AllX` / `AX` (`AllWorkouts`, `AWorkout`, `WorkoutSets`, `AWorkoutSet`). There are no ViewSets, routers, generic views or mixins.
 
