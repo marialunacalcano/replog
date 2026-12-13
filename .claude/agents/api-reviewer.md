@@ -15,7 +15,7 @@ You review the RepLog backend (Django + DRF, in `backend/`). The rules are in `C
 ## Checklist
 
 ### 1. REST URLs and methods
-- Every URL is under `/api/v1/`, uses plural nouns (`workouts/`, `sets/`, `users/`), and ends with a slash. There are no verbs in paths. The allowed exceptions are `users/create/`, `users/login/`, `users/logout/`, `workouts/my/` and `workouts/<id>/repeat/`.
+- Every URL is under `/api/v1/`, uses plural nouns (`workouts/`, `sets/`, `users/`), and ends with a slash. There are no verbs in paths. The allowed exceptions are `users/create/`, `users/login/`, `users/logout/`, `workouts/my/`, `workouts/<id>/repeat/`, `exercises/filters/` and `exercises/<wger_id>/video/`. The `api_app` views are read-only (GET) proxies to wger and YouTube: they have no model, so the collection/single-record method rules and the per-user ownership checks don't apply to them, but they still need a token (401 without one), `timeout=10`, a 503 when the outside API is down, and a mock for every `requests.get` in tests.
 - The collection view handles GET (list) and POST (create). The single-record view handles GET, PUT, PATCH and DELETE.
 - Views are `APIView` classes named `AllX` / `AX` (`AllWorkouts`, `AWorkout`, `WorkoutSets`, `AWorkoutSet`). There are no ViewSets, routers, generic views or mixins.
 

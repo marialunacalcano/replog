@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'user_app',
     'workout_app',
+    'api_app',
 ]
 
 AUTH_USER_MODEL = "user_app.User"
@@ -108,6 +109,18 @@ CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 
 # Reads DATABASE_URL from the environment
 DATABASES = {"default": dj_database_url.config(conn_max_age=600)}
+
+
+# Cache
+# https://docs.djangoproject.com/en/6.1/topics/cache/#redis
+
+# Django's built-in Redis cache (uses the redis package); REDIS_URL looks like redis://redis:6379/0
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.environ["REDIS_URL"],
+    }
+}
 
 
 # Password validation
