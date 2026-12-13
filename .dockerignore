@@ -1,0 +1,9 @@
+# Only used by builds whose context is the repo root (the production Nginx image)
+.git
+.env
+backend
+**/node_modules
+**/dist
+design
+.claude
+.playwright-mcp

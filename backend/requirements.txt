@@ -7,3 +7,4 @@ dj-database-url
 django-cors-headers
 redis
 gunicorn
+whitenoise

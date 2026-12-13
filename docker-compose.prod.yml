@@ -1,0 +1,45 @@
+# Production stack: docker compose -f docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:15
+    env_file: .env
+    restart: always
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: always
+
+  # Image is python:3.13-slim; runs the Dockerfile CMD (migrate + Gunicorn). No code mount.
+  backend:
+    build: ./backend
+    env_file: .env
+    restart: always
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: nginx-container
+    restart: always
+    ports:
+      - "80:80"
+      # - "443:443"                              # Step 11 (HTTPS)
+    # volumes:
+    #   - /etc/letsencrypt:/etc/letsencrypt:ro   # Step 11 (Certbot certificates)
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

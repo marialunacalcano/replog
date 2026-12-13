@@ -18,6 +18,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def env_list(name):
+    """Read a comma-separated environment variable as a list, skipping blanks."""
+    return [item.strip() for item in os.environ.get(name, "").split(",") if item.strip()]
+
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -29,7 +35,10 @@ SECRET_KEY = os.environ["SECRET_KEY"]
 
 DEBUG = os.environ.get("DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "").split(",")
+ALLOWED_HOSTS = env_list("ALLOWED_HOSTS")
+
+# Origins allowed to send POST forms (admin login) through Nginx, e.g. http://<ec2-ip>
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 
 # Application definition
@@ -62,6 +71,7 @@ REST_FRAMEWORK = {
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -90,7 +100,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'replog_proj.wsgi.application'
 
-CORS_ALLOWED_ORIGINS = ["http://localhost", "http://localhost:5173"]
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 
 
 # Database
@@ -135,6 +145,9 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# collectstatic copies admin CSS/JS here; WhiteNoise serves it under /static/
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
 # Email
