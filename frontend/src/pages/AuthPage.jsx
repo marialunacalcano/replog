@@ -2,12 +2,8 @@ import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import ErrorMessage from "../components/ErrorMessage.jsx";
 import Wordmark from "../components/Wordmark.jsx";
-import { buttonPrimaryLarge, card, input, label } from "../components/styles.js";
+import { buttonPrimaryLarge, card, input, label, tabActive, tabInactive } from "../components/styles.js";
 import { userAuth } from "../utilities.jsx";
-
-const tabBase = "flex-1 min-h-12 px-3 rounded-lg text-sm font-semibold";
-const tabActive = `${tabBase} bg-accent text-background`;
-const tabInactive = `${tabBase} text-muted hover:text-foreground`;
 
 export default function AuthPage() {
   const { setUser } = useOutletContext();

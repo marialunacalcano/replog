@@ -3,9 +3,9 @@ import ErrorMessage from "./ErrorMessage.jsx";
 import { buttonPrimary, buttonSecondary, input, inputInvalid, label, textarea } from "./styles.js";
 import { todayLocal } from "../utilities.jsx";
 
-// Used for both "New workout" and "Edit workout".
+// Used for both "New workout" and "Edit workout" (inside a Modal, which shows the title).
 // onSave(data) returns an error message, or null when the save worked.
-export default function WorkoutForm({ title, workout, onSave, onCancel }) {
+export default function WorkoutForm({ workout, onSave, onCancel }) {
   const [name, setName] = useState(workout?.name ?? "");
   const [date, setDate] = useState(workout?.date ?? todayLocal());
   const [notes, setNotes] = useState(workout?.notes ?? "");
@@ -31,8 +31,6 @@ export default function WorkoutForm({ title, workout, onSave, onCancel }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
-      <h2 className="text-xl font-semibold">{title}</h2>
-
       <div>
         <label htmlFor="workout-name" className={label}>
           Name <span className="text-danger">*</span>

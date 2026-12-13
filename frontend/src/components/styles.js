@@ -39,3 +39,33 @@ export const textarea = `${inputBase} min-h-24 py-3 resize-y ${normalBorder}`;
 export const label = "block mb-2 text-sm font-medium";
 
 export const card = "bg-surface border border-border rounded-2xl p-4 lg:p-6 shadow-card";
+
+export const buttonDanger = `${buttonBase} min-h-12 text-sm bg-danger text-background hover:bg-danger-hover`;
+
+// Outlined red, for Delete next to other actions (the filled red one is for the confirm dialog)
+export const buttonDangerOutline = `${buttonBase} min-h-12 text-sm border border-danger text-danger hover:bg-danger/10`;
+
+// Lime outline, for "+ Add set"
+export const buttonAccentOutline = `${buttonBase} min-h-12 text-sm border border-accent text-accent hover:bg-accent/10`;
+
+// Tabs (History / My workouts, Log in / Register)
+export const tabList = "flex gap-1 p-1 bg-surface border border-border rounded-xl";
+
+const tabBase = "flex-1 min-h-12 px-3 rounded-lg text-sm font-semibold";
+
+export const tabActive = `${tabBase} bg-accent text-background`;
+
+export const tabInactive = `${tabBase} text-muted hover:text-foreground`;
+
+// Reps and weight fields in a set row
+export const numberInput =
+  "min-w-0 w-full h-12 px-2 bg-background border border-input-border rounded-lg " +
+  "text-xl font-semibold text-center tabular-nums text-foreground " +
+  "focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+
+export const skeleton = "rounded-xl bg-elevated animate-pulse motion-reduce:animate-none";
+
+export const pageHeading = "text-[28px] leading-9 font-bold lg:text-[32px] lg:leading-10";
+
+// A card whose rows run edge to edge (lists); the rows add their own padding
+export const cardFlush = "bg-surface border border-border rounded-2xl shadow-card overflow-hidden";

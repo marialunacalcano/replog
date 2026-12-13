@@ -88,19 +88,47 @@ export const userLogOut = async () => {
 
 // ---------- Workouts ----------
 
-export const getWorkouts = async () => {
+// Loader for /workouts. Returns the list ([] when there are none) or null when the request failed.
+// The optional ?date=YYYY-MM-DD in the page URL is passed on to the API.
+export const getWorkouts = async ({ request }) => {
   if (!localStorage.getItem("token")) {
     return [];
   }
+  const date = new URL(request.url).searchParams.get("date");
   try {
-    const response = await api.get("workouts/");
+    const response = await api.get("workouts/", { params: date ? { date } : {} });
     if (response.status === 200) {
       return response.data;
     }
   } catch (error) {
     console.error(getErrorMessage(error));
   }
-  return [];
+  return null;
+};
+
+// Loader for /workouts/:id. Returns the workout, or null if it's missing, not ours, or the request failed.
+export const getWorkout = async ({ params }) => {
+  try {
+    const response = await api.get(`workouts/${params.id}/`);
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
+    console.error(getErrorMessage(error));
+  }
+  return null;
+};
+
+export const getMyWorkouts = async () => {
+  try {
+    const response = await api.get("workouts/my/");
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
 };
 
 export const createWorkout = async (workout) => {
@@ -139,6 +167,57 @@ export const deleteWorkout = async (id) => {
   }
 };
 
+// The copy is dated today on the user's device, not the server's UTC date
+export const repeatWorkout = async (id) => {
+  try {
+    const response = await api.post(`workouts/${id}/repeat/`, { date: todayLocal() });
+    if (response.status === 201) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+// ---------- Sets ----------
+
+export const createSet = async (workoutId, set) => {
+  try {
+    const response = await api.post(`workouts/${workoutId}/sets/`, set);
+    if (response.status === 201) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+export const updateSet = async (workoutId, setId, changes) => {
+  try {
+    const response = await api.patch(`workouts/${workoutId}/sets/${setId}/`, changes);
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+export const deleteSet = async (workoutId, setId) => {
+  try {
+    const response = await api.delete(`workouts/${workoutId}/sets/${setId}/`);
+    if (response.status === 204) {
+      return { data: null, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
 // ---------- Dates and numbers ----------
 
 // Today's date on the user's device as YYYY-MM-DD (the server's default is UTC)
@@ -162,3 +241,25 @@ export const formatDate = (isoDate) => {
 // "4250.00" or 4250 -> "4,250"
 export const formatWeight = (value) =>
   Number(value).toLocaleString("en-US", { maximumFractionDigits: 1 });
+
+// Same rule as the backend's total_weight: reps x weight of completed sets,
+// each converted to `unit`, rounded half up to 1 decimal.
+const LB_PER_KG = 2.20462;
+
+export const calculateTotal = (sets, unit) => {
+  let total = 0;
+  for (const set of sets) {
+    if (!set.completed) {
+      continue;
+    }
+    let weight = set.reps * Number(set.weight);
+    if (set.unit === "kg" && unit === "lb") {
+      weight = weight * LB_PER_KG;
+    } else if (set.unit === "lb" && unit === "kg") {
+      weight = weight / LB_PER_KG;
+    }
+    total += weight;
+  }
+  // The small nudge stops values like 12.25 (stored as 12.2499999...) rounding down
+  return Math.round(total * 10 + 1e-9) / 10;
+};
