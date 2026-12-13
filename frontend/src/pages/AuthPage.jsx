@@ -27,7 +27,7 @@ export default function AuthPage() {
     if (result.error) {
       setError(result.error);
     } else {
-      setUser(result.data); // App's guard then sends us to /workouts
+      setUser(result.data); // App's guard then sends us to /dashboard
     }
   };
 

@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { Dumbbell, Plus } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { CirclePlay, Dumbbell, Plus } from "lucide-react";
 import ErrorMessage from "./ErrorMessage.jsx";
 import SetRow, { setGrid } from "./SetRow.jsx";
-import { buttonAccentOutline, card } from "./styles.js";
+import { buttonAccentOutline, card, textLink } from "./styles.js";
 
 // One exercise in a workout: its heading, its sets in order, and "+ Add set".
+// exerciseId (the wger id, or null for a custom name) adds a "Form video" link to the exercise page.
 // onAddSet(lastSet) returns an error message, or null when it worked.
-export default function ExerciseSection({ name, sets, onAddSet, onToggle, onUpdate, onDelete }) {
+export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onToggle, onUpdate, onDelete }) {
+  const location = useLocation();
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -22,10 +25,19 @@ export default function ExerciseSection({ name, sets, onAddSet, onToggle, onUpda
 
   return (
     <section aria-label={name} className={`${card} space-y-3`}>
-      <h3 className="flex items-center gap-3 text-xl font-semibold break-words">
-        <Dumbbell aria-hidden="true" className="size-6 shrink-0 text-accent" />
-        {name}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3 className="flex min-w-0 items-center gap-3 text-xl font-semibold break-words">
+          <Dumbbell aria-hidden="true" className="size-6 shrink-0 text-accent" />
+          {name}
+        </h3>
+        {exerciseId && (
+          <Link to={`/exercises/${exerciseId}`} state={{ backTo: location.pathname, backLabel: "Workout" }}
+            aria-label={`Form video for ${name}`} className={textLink}>
+            <CirclePlay aria-hidden="true" className="size-5" />
+            Form video
+          </Link>
+        )}
+      </div>
 
       <div aria-hidden="true" className={`${setGrid} px-2 text-xs font-medium text-muted`}>
         <span className="text-center lg:order-1">Set</span>

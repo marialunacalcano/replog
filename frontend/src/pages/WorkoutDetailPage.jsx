@@ -13,7 +13,7 @@ import {
   buttonDangerOutline, buttonPrimary, buttonPrimaryLarge, buttonSecondary, card, pageHeading,
 } from "../components/styles.js";
 import {
-  calculateTotal, createSet, deleteSet, deleteWorkout, formatDate, formatWeight, repeatWorkout, updateSet, updateWorkout,
+  calculateTotal, canRepeat, createSet, deleteSet, deleteWorkout, formatDate, formatWeight, repeatWorkout, updateSet, updateWorkout,
 } from "../utilities.jsx";
 
 const backLink = (
@@ -24,15 +24,18 @@ const backLink = (
 );
 
 // Sets grouped by exercise, in the order each exercise first appears.
-// "Bench press" and "bench  Press" go in the same group.
+// "Bench press" and "bench  Press" go in the same group. The group's exerciseId is the
+// first library id found in it (null if every set has a custom name).
 const groupByExercise = (sets) => {
   const groups = new Map();
   for (const set of sets) {
     const key = set.exercise_name.trim().replace(/\s+/g, " ").toLowerCase();
     if (!groups.has(key)) {
-      groups.set(key, { name: set.exercise_name, sets: [] });
+      groups.set(key, { name: set.exercise_name, exerciseId: null, sets: [] });
     }
-    groups.get(key).sets.push(set);
+    const group = groups.get(key);
+    group.sets.push(set);
+    group.exerciseId = group.exerciseId ?? set.exercise_id;
   }
   return [...groups.entries()];
 };
@@ -188,10 +191,13 @@ function WorkoutDetail({ initialWorkout }) {
         </div>
 
         <div className="grid grid-cols-2 gap-3 lg:w-64">
-          <button type="button" onClick={handleRepeat} disabled={repeating} className={`${buttonPrimary} col-span-2`}>
-            <RefreshCw aria-hidden="true" className="size-5" />
-            {repeating ? "Repeating…" : "Repeat workout"}
-          </button>
+          {/* Uses the live sets, so deleting the last set hides Repeat right away */}
+          {canRepeat(workout.date, sets.length) && (
+            <button type="button" onClick={handleRepeat} disabled={repeating} className={`${buttonPrimary} col-span-2`}>
+              <RefreshCw aria-hidden="true" className="size-5" />
+              {repeating ? "Repeating…" : "Repeat workout"}
+            </button>
+          )}
           <button type="button" onClick={() => setEditing(true)} className={buttonSecondary}>
             <Pencil aria-hidden="true" className="size-5" />
             Edit
@@ -213,7 +219,7 @@ function WorkoutDetail({ initialWorkout }) {
       ) : (
         <>
           {groups.map(([key, group]) => (
-            <ExerciseSection key={key} name={group.name} sets={group.sets} onAddSet={handleAddSet}
+            <ExerciseSection key={key} name={group.name} exerciseId={group.exerciseId} sets={group.sets} onAddSet={handleAddSet}
               onToggle={handleToggle} onUpdate={replaceSet} onDelete={handleDeleteSet} />
           ))}
           {addExerciseButton}

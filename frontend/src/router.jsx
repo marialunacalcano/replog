@@ -1,10 +1,14 @@
 import { createBrowserRouter } from "react-router-dom";
 import App from "./App.jsx";
 import LoadingList from "./components/LoadingList.jsx";
+import AccountPage from "./pages/AccountPage.jsx";
 import AuthPage from "./pages/AuthPage.jsx";
+import DashboardPage from "./pages/DashboardPage.jsx";
+import ExerciseDetailPage from "./pages/ExerciseDetailPage.jsx";
+import ExercisesPage from "./pages/ExercisesPage.jsx";
 import WorkoutDetailPage from "./pages/WorkoutDetailPage.jsx";
 import WorkoutsPage from "./pages/WorkoutsPage.jsx";
-import { getWorkout, getWorkouts, userConfirmation } from "./utilities.jsx";
+import { getDashboard, getExercise, getExercises, getWorkout, getWorkouts, userConfirmation } from "./utilities.jsx";
 
 // Switching tabs (?tab=) shouldn't fetch the list again; changing ?date= or "Try again" should
 const workoutsShouldRevalidate = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
@@ -28,8 +32,13 @@ const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <AuthPage /> },
+      { path: "dashboard", element: <DashboardPage />, loader: getDashboard },
       { path: "workouts", element: <WorkoutsPage />, loader: getWorkouts, shouldRevalidate: workoutsShouldRevalidate },
       { path: "workouts/:id", element: <WorkoutDetailPage />, loader: getWorkout },
+      // Re-runs when the search or a filter in the URL changes
+      { path: "exercises", element: <ExercisesPage />, loader: getExercises },
+      { path: "exercises/:id", element: <ExerciseDetailPage />, loader: getExercise },
+      { path: "account", element: <AccountPage /> },
     ],
   },
 ]);

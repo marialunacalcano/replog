@@ -24,17 +24,22 @@ export const iconButton = `${iconButtonBase} hover:text-foreground`;
 export const iconButtonDanger = `${iconButtonBase} hover:text-danger`;
 
 const inputBase =
-  "w-full min-w-0 px-4 bg-surface border rounded-xl " +
+  "w-full min-w-0 bg-surface border rounded-xl " +
   "text-base font-medium text-foreground placeholder:text-muted " +
   "focus:outline-none focus:ring-2 disabled:opacity-40";
 
 const normalBorder = "border-input-border focus:border-accent focus:ring-accent/20";
 
-export const input = `${inputBase} min-h-[52px] ${normalBorder}`;
+export const input = `${inputBase} px-4 min-h-[52px] ${normalBorder}`;
 
-export const inputInvalid = `${inputBase} min-h-[52px] border-danger focus:border-danger focus:ring-danger/20`;
+export const inputInvalid = `${inputBase} px-4 min-h-[52px] border-danger focus:border-danger focus:ring-danger/20`;
 
-export const textarea = `${inputBase} min-h-24 py-3 resize-y ${normalBorder}`;
+export const textarea = `${inputBase} px-4 min-h-24 py-3 resize-y ${normalBorder}`;
+
+// Room for a leading icon (search) and a trailing button (clear, show password)
+export const inputWithIcons = `${inputBase} pl-12 pr-12 min-h-[52px] ${normalBorder}`;
+
+export const inputWithButton = `${inputBase} pl-4 pr-12 min-h-[52px] ${normalBorder}`;
 
 export const label = "block mb-2 text-sm font-medium";
 
@@ -69,3 +74,13 @@ export const pageHeading = "text-[28px] leading-9 font-bold lg:text-[32px] lg:le
 
 // A card whose rows run edge to edge (lists); the rows add their own padding
 export const cardFlush = "bg-surface border border-border rounded-2xl shadow-card overflow-hidden";
+
+// Filter dropdowns (16px text so phones don't zoom in)
+export const select =
+  "w-full min-w-0 min-h-12 px-3 bg-surface border border-input-border rounded-xl " +
+  "text-base text-foreground focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+
+// Small text link with an icon ("See all", "Form video", back links)
+export const textLink = "inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-accent hover:underline";
+
+export const backLinkStyle = "inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-muted hover:text-foreground";

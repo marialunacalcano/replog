@@ -86,6 +86,44 @@ export const userLogOut = async () => {
   return { data: null, error };
 };
 
+// Changes only the fields sent. A new password gives a new token (the old one stops working),
+// so the token from the response is always saved.
+export const updateUser = async (changes) => {
+  try {
+    const response = await api.patch("users/", changes);
+    if (response.status === 200) {
+      saveToken(response.data.token);
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+// ---------- Dashboard ----------
+
+// Loader for /dashboard. "Today" is the user's local date, so the week and month match their calendar.
+export const getDashboard = async () => {
+  if (!localStorage.getItem("token")) {
+    return null;
+  }
+  try {
+    const response = await api.get("dashboard/", { params: { today: todayLocal() } });
+    if (response.status === 200) {
+      const dashboard = response.data;
+      // The summary has no sets, and Repeat needs to know if there are any
+      if (dashboard.last_workout) {
+        dashboard.last_workout.set_count = await getSetCount(dashboard.last_workout.id);
+      }
+      return dashboard;
+    }
+  } catch (error) {
+    console.error(getErrorMessage(error));
+  }
+  return null;
+};
+
 // ---------- Workouts ----------
 
 // Loader for /workouts. Returns the list ([] when there are none) or null when the request failed.
@@ -119,11 +157,28 @@ export const getWorkout = async ({ params }) => {
   return null;
 };
 
+// Number of sets in one workout; 0 if the request fails (so Repeat stays hidden)
+const getSetCount = async (workoutId) => {
+  try {
+    const response = await api.get(`workouts/${workoutId}/sets/`);
+    if (response.status === 200) {
+      return response.data.length;
+    }
+  } catch (error) {
+    console.error(getErrorMessage(error));
+  }
+  return 0;
+};
+
+// Each name once with its latest workout, plus set_count from the full list
+// (workouts/my/ has no sets, and Repeat needs to know if there are any)
 export const getMyWorkouts = async () => {
   try {
-    const response = await api.get("workouts/my/");
-    if (response.status === 200) {
-      return { data: response.data, error: null };
+    const [myResponse, allResponse] = await Promise.all([api.get("workouts/my/"), api.get("workouts/")]);
+    if (myResponse.status === 200 && allResponse.status === 200) {
+      const setCounts = new Map(allResponse.data.map((workout) => [workout.id, workout.sets.length]));
+      const data = myResponse.data.map((workout) => ({ ...workout, set_count: setCounts.get(workout.id) ?? 0 }));
+      return { data, error: null };
     }
     return { data: null, error: UNEXPECTED };
   } catch (error) {
@@ -218,7 +273,97 @@ export const deleteSet = async (workoutId, setId) => {
   }
 };
 
+// ---------- Exercises (wger library + YouTube, through our backend) ----------
+
+const EXERCISE_PARAMS = ["search", "category", "muscle", "equipment"];
+
+// The search and filters in a page URL -> { search: "curl", category: "8" } (empty ones left out)
+const exerciseQuery = (searchParams) => {
+  const query = {};
+  for (const key of EXERCISE_PARAMS) {
+    const value = searchParams.get(key)?.trim();
+    if (value) {
+      query[key] = value;
+    }
+  }
+  return query;
+};
+
+export const searchExercises = async (query) => {
+  try {
+    const response = await api.get("exercises/", { params: query });
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+const getExerciseFilters = async () => {
+  try {
+    const response = await api.get("exercises/filters/");
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+// Loader for /exercises. Always loads the filter menus; loads exercises only when
+// the URL has a search or a filter (exercises stays null until then).
+export const getExercises = async ({ request }) => {
+  const query = exerciseQuery(new URL(request.url).searchParams);
+  if (!localStorage.getItem("token")) {
+    return { query, filters: null, exercises: null, error: null };
+  }
+  const hasQuery = Object.keys(query).length > 0;
+  const [filters, exercises] = await Promise.all([
+    getExerciseFilters(),
+    hasQuery ? searchExercises(query) : { data: null, error: null },
+  ]);
+  return { query, filters: filters.data, exercises: exercises.data, error: filters.error || exercises.error };
+};
+
+// Loader for /exercises/:id. Returns { data, error } so the page can tell
+// "not found" (404) from "the library is down" (503) by the message.
+export const getExercise = async ({ params }) => {
+  try {
+    const response = await api.get(`exercises/${params.id}/`);
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
+// { data: {video_id, title, channel} } when there is a video,
+// { data: null, error: null } when there is none (404), or an error (503: YouTube is down).
+export const getExerciseVideo = async (wgerId) => {
+  try {
+    const response = await api.get(`exercises/${wgerId}/video/`);
+    if (response.status === 200) {
+      return { data: response.data, error: null };
+    }
+    return { data: null, error: UNEXPECTED };
+  } catch (error) {
+    if (error.response?.status === 404) {
+      return { data: null, error: null };
+    }
+    return { data: null, error: getErrorMessage(error) };
+  }
+};
+
 // ---------- Dates and numbers ----------
+
+// US-10: only a workout dated before today (on the user's device) with at least one set can be repeated.
+// YYYY-MM-DD strings sort like dates, so < compares them correctly.
+export const canRepeat = (date, setCount) => date < todayLocal() && setCount > 0;
 
 // Today's date on the user's device as YYYY-MM-DD (the server's default is UTC)
 export const todayLocal = () => {
