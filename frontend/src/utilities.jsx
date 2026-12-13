@@ -330,9 +330,12 @@ export const getExercises = async ({ request }) => {
 
 // Loader for /exercises/:id. Returns { data, error } so the page can tell
 // "not found" (404) from "the library is down" (503) by the message.
-export const getExercise = async ({ params }) => {
+export const getExercise = ({ params }) => getExerciseDetail(params.id);
+
+// One exercise as { data, error }; also used by the form video modal for "Muscles worked"
+export const getExerciseDetail = async (wgerId) => {
   try {
-    const response = await api.get(`exercises/${params.id}/`);
+    const response = await api.get(`exercises/${wgerId}/`);
     if (response.status === 200) {
       return { data: response.data, error: null };
     }

@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { CirclePlay, Dumbbell, Plus } from "lucide-react";
 import ErrorMessage from "./ErrorMessage.jsx";
+import FormVideo from "./FormVideo.jsx";
 import Modal from "./Modal.jsx";
 import SetRow, { setGrid } from "./SetRow.jsx";
-import VideoEmbed from "./VideoEmbed.jsx";
 import { buttonAccentOutline, card, textLink } from "./styles.js";
 
 // One exercise in a workout: its heading, its sets in order, and "+ Add set".
 // exerciseId (the wger id, or null for a custom name) adds a "Form video" button that plays the video
-// in a modal, so the workout stays where it was. The video is only requested when the modal opens.
+// in a modal (with "Muscles worked"), so the workout stays where it was. Nothing is requested until it opens.
 // onAddSet(lastSet) returns an error message, or null when it worked.
 export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onToggle, onUpdate, onDelete }) {
   const [adding, setAdding] = useState(false);
@@ -65,7 +65,7 @@ export default function ExerciseSection({ name, exerciseId, sets, onAddSet, onTo
 
       {watching && (
         <Modal title={`${name} form video`} onClose={() => setWatching(false)} centered wide>
-          <VideoEmbed wgerId={exerciseId} exerciseName={name} />
+          <FormVideo wgerId={exerciseId} exerciseName={name} />
         </Modal>
       )}
     </section>
