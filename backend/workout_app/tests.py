@@ -1,3 +1,5 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -387,3 +389,159 @@ class WorkoutSetTests(WorkoutTestCase):
         response = self.client.delete(self.set_url(self.other_workout, self.other_set))
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(WorkoutSet.objects.filter(id=self.other_set.id).exists())
+
+
+class DashboardTests(APITestCase):
+    """GET /api/v1/dashboard/ — the user starts with no workouts."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="maria@replog.com", password=PASSWORD)
+        token = Token.objects.get(user=self.user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.other_user = User.objects.create_user(email="other@replog.com", password=PASSWORD)
+
+    def add_workout(self, date, name="Push", user=None):
+        return Workout.objects.create(user=user or self.user, name=name, date=date)
+
+    def add_set(self, workout, reps=10, weight="50.00", unit="kg", completed=True, name="Bench press"):
+        order = workout.sets.count() + 1
+        return WorkoutSet.objects.create(
+            workout=workout, exercise_name=name, reps=reps, weight=weight,
+            unit=unit, completed=completed, order=order,
+        )
+
+    def get_dashboard(self, today="2026-12-13"):
+        return self.client.get(reverse("dashboard"), {"today": today})
+
+    def test_dashboard_new_user(self):
+        response = self.get_dashboard()
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data, {
+            "unit": "kg",
+            "workouts_this_week": 0,
+            "workouts_this_month": 0,
+            "weight_this_week": 0.0,
+            "last_workout": None,
+            "recent_workouts": [],
+            "personal_records": [],
+        })
+
+    def test_dashboard_week_is_monday_to_sunday(self):
+        self.add_workout("2026-12-06")  # Sunday of the week before
+        self.add_workout("2026-12-07")  # Monday
+        self.add_workout("2026-12-13")  # Sunday
+        self.add_workout("2026-12-14")  # Monday of the week after
+        self.assertEqual(self.get_dashboard("2026-12-07").data["workouts_this_week"], 2)
+        self.assertEqual(self.get_dashboard("2026-12-13").data["workouts_this_week"], 2)
+        self.assertEqual(self.get_dashboard("2026-12-14").data["workouts_this_week"], 1)
+
+    def test_dashboard_month_is_calendar_month(self):
+        self.add_workout("2026-11-30")
+        self.add_workout("2026-12-01")
+        self.add_workout("2026-12-31")
+        self.add_workout("2027-01-01")
+        self.assertEqual(self.get_dashboard("2026-12-01").data["workouts_this_month"], 2)
+        self.assertEqual(self.get_dashboard("2026-12-31").data["workouts_this_month"], 2)
+
+    def test_dashboard_month_february(self):
+        self.add_workout("2027-02-28")
+        self.add_workout("2027-03-01")
+        self.assertEqual(self.get_dashboard("2027-02-10").data["workouts_this_month"], 1)
+
+    def test_dashboard_weight_this_week_only_completed_sets(self):
+        workout = self.add_workout("2026-12-10")
+        self.add_set(workout, reps=10, weight="50.00")
+        self.add_set(workout, reps=10, weight="100.00", completed=False)
+        last_week = self.add_workout("2026-12-06")
+        self.add_set(last_week, reps=10, weight="80.00")
+        self.assertEqual(self.get_dashboard().data["weight_this_week"], 500.0)
+
+    def test_dashboard_converts_kg_to_lb(self):
+        self.user.preferred_unit = "lb"
+        self.user.save()
+        workout = self.add_workout("2026-12-10")
+        self.add_set(workout, reps=1, weight="100.00", unit="kg")
+        self.add_set(workout, reps=1, weight="10.00", unit="lb")
+        data = self.get_dashboard().data
+        self.assertEqual(data["unit"], "lb")
+        self.assertEqual(data["weight_this_week"], 230.5)  # 220.462 + 10
+        self.assertEqual(data["last_workout"]["total_weight"], 230.5)
+        self.assertEqual(data["personal_records"][0]["weight"], 220.5)
+
+    def test_dashboard_converts_lb_to_kg(self):
+        workout = self.add_workout("2026-12-10")
+        self.add_set(workout, reps=1, weight="225.00", unit="lb")
+        data = self.get_dashboard().data
+        self.assertEqual(data["weight_this_week"], 102.1)  # 225 / 2.20462 = 102.06
+        self.assertEqual(data["personal_records"][0]["weight"], 102.1)
+
+    def test_dashboard_personal_records(self):
+        first = self.add_workout("2026-11-01")
+        self.add_set(first, reps=5, weight="100.00", unit="kg")
+        self.add_set(first, reps=8, weight="60.00", name="Squat")
+        second = self.add_workout("2026-12-01")
+        self.add_set(second, reps=3, weight="225.00", unit="lb", name="bench  Press")  # 102 kg: heavier
+        self.add_set(second, reps=10, weight="60.00", name="Squat")  # same weight, more reps
+        self.add_set(second, reps=1, weight="200.00", name="Squat", completed=False)
+        response = self.get_dashboard()
+        self.assertEqual(response.data["personal_records"], [
+            {"exercise_name": "bench Press", "weight": 102.1, "reps": 3, "date": "2026-12-01"},
+            {"exercise_name": "Squat", "weight": 60.0, "reps": 10, "date": "2026-12-01"},
+        ])
+
+    def test_dashboard_personal_record_tie_keeps_earliest_date(self):
+        first = self.add_workout("2026-11-01")
+        self.add_set(first, reps=5, weight="100.00")
+        second = self.add_workout("2026-12-01")
+        self.add_set(second, reps=5, weight="100.00")
+        record = self.get_dashboard().data["personal_records"][0]
+        self.assertEqual(record["date"], "2026-11-01")
+
+    def test_dashboard_recent_limited_to_five_newest_first(self):
+        for day in range(1, 8):
+            self.add_workout(f"2026-12-0{day}", name=f"Day {day}")
+        data = self.get_dashboard().data
+        self.assertEqual([w["name"] for w in data["recent_workouts"]], ["Day 7", "Day 6", "Day 5", "Day 4", "Day 3"])
+        self.assertEqual(data["last_workout"], data["recent_workouts"][0])
+        self.assertEqual(set(data["last_workout"]), {"id", "name", "date", "total_weight"})
+
+    def test_dashboard_ignores_other_users_data(self):
+        mine = self.add_workout("2026-12-10")
+        self.add_set(mine, reps=10, weight="50.00")
+        other = self.add_workout("2026-12-10", name="Legs", user=self.other_user)
+        self.add_set(other, reps=10, weight="200.00")
+        data = self.get_dashboard().data
+        self.assertEqual(data["workouts_this_week"], 1)
+        self.assertEqual(data["workouts_this_month"], 1)
+        self.assertEqual(data["weight_this_week"], 500.0)
+        self.assertEqual([w["id"] for w in data["recent_workouts"]], [mine.id])
+        self.assertEqual(data["personal_records"][0]["weight"], 50.0)
+
+    def test_dashboard_query_count_does_not_grow(self):
+        self.add_set(self.add_workout("2026-12-10"))
+        with CaptureQueriesContext(connection) as one_workout:
+            self.get_dashboard()
+        for day in range(1, 10):
+            self.add_set(self.add_workout(f"2026-12-0{day}"))
+        with CaptureQueriesContext(connection) as ten_workouts:
+            self.get_dashboard()
+        self.assertEqual(len(one_workout), len(ten_workouts))
+
+    def test_dashboard_today_defaults_to_server_date(self):
+        self.add_workout(timezone.localdate())
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["workouts_this_week"], 1)
+
+    def test_dashboard_bad_today(self):
+        response = self.get_dashboard("yesterday")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_dashboard_impossible_today(self):
+        response = self.get_dashboard("2026-02-30")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_dashboard_without_token(self):
+        self.client.credentials()
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

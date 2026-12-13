@@ -11,7 +11,7 @@ Docker Compose · PostgreSQL · Redis · Nginx · Gunicorn · WhiteNoise · Djan
 - Nginx on port 80 serves the React app and proxies `/api/` to the Django container
 
 ## Backend (Django / DRF)
-- **URLs:** under `/api/v1/`, plural nouns, trailing slash, no verbs. Allowed exceptions: `users/create/`, `users/login/`, `users/logout/`, `workouts/my/`, `workouts/<id>/repeat/`, `exercises/filters/`, `exercises/<wger_id>/video/`.
+- **URLs:** under `/api/v1/`, plural nouns, trailing slash, no verbs. Allowed exceptions: `users/create/`, `users/login/`, `users/logout/`, `workouts/my/`, `workouts/<id>/repeat/`, `exercises/filters/`, `exercises/<wger_id>/video/`, `dashboard/` (read-only summary, GET only).
 - **Views:** `APIView` classes only. One class for the collection and one for a single record: `AllWorkouts` / `AWorkout`, `WorkoutSets` / `AWorkoutSet`. No ViewSets, routers, generic views, or mixins.
 - **Read one:** `get_object_or_404(Workout, id=id, user=request.user)` — every lookup is scoped to the logged-in user; another user's record returns 404.
 - **Read many:** `Workout.objects.filter(user=request.user)`; filters with `request.query_params.get(...)`.

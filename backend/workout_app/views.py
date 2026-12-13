@@ -1,6 +1,9 @@
-from datetime import datetime
+import calendar
+from datetime import datetime, timedelta
+from decimal import Decimal
 
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -8,7 +11,14 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import Workout, WorkoutSet
-from .serializers import MyWorkoutSerializer, WorkoutSerializer, WorkoutSetSerializer
+from .serializers import (
+    MyWorkoutSerializer,
+    WorkoutSerializer,
+    WorkoutSetSerializer,
+    WorkoutSummarySerializer,
+    convert_weight,
+    round_weight,
+)
 
 DATE_ERROR = {"date": "Use YYYY-MM-DD."}
 
@@ -19,6 +29,11 @@ def parse_date(value):
         return datetime.strptime(value, "%Y-%m-%d").date()
     except (TypeError, ValueError):
         return None
+
+
+def normalize_name(name):
+    """'Bench  Press ' and 'bench press' are the same name."""
+    return " ".join(name.split()).lower()
 
 
 class AllWorkouts(APIView):
@@ -111,7 +126,7 @@ class MyWorkouts(APIView):
         # Keep the newest workout for each name; "push", " Push " and "Push" are the same name
         latest = {}
         for workout in workouts:
-            key = " ".join(workout.name.split()).lower()
+            key = normalize_name(workout.name)
             if key not in latest:
                 latest[key] = workout
         serializer = MyWorkoutSerializer(latest.values(), many=True)
@@ -166,3 +181,76 @@ class AWorkoutSet(APIView):
         _, workout_set = self.get_workout_and_set(request, id, set_id)
         workout_set.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def personal_records(user):
+    """Heaviest completed set per exercise, in the user's preferred unit."""
+    sets = WorkoutSet.objects.filter(workout__user=user, completed=True).values(
+        "exercise_name", "reps", "weight", "unit", "workout__date"
+    )
+    best = {}
+    for workout_set in sets:
+        # Compare in kg; a tie goes to more reps, then to the earliest date
+        rank = (
+            convert_weight(workout_set["weight"], workout_set["unit"], "kg"),
+            workout_set["reps"],
+            -workout_set["workout__date"].toordinal(),
+        )
+        key = normalize_name(workout_set["exercise_name"])
+        if key not in best or rank > best[key]["rank"]:
+            best[key] = {"rank": rank, "set": workout_set}
+
+    records = []
+    for key in sorted(best):
+        workout_set = best[key]["set"]
+        records.append({
+            "exercise_name": " ".join(workout_set["exercise_name"].split()),
+            "weight": round_weight(convert_weight(workout_set["weight"], workout_set["unit"], user.preferred_unit)),
+            "reps": workout_set["reps"],
+            "date": workout_set["workout__date"].isoformat(),
+        })
+    return records
+
+
+class Dashboard(APIView):
+    def get(self, request):
+        # The server runs in UTC, so the frontend sends the user's local date
+        today_param = request.query_params.get("today")
+        if today_param:
+            today = parse_date(today_param)
+            if today is None:
+                return Response({"today": "Use YYYY-MM-DD."}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            today = timezone.localdate()
+
+        week_start = today - timedelta(days=today.weekday())  # Monday
+        week_end = week_start + timedelta(days=6)  # Sunday
+        month_start = today.replace(day=1)
+        month_end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+        unit = request.user.preferred_unit
+
+        workouts = Workout.objects.filter(user=request.user)
+        counts = workouts.aggregate(
+            week=Count("id", filter=Q(date__range=(week_start, week_end))),
+            month=Count("id", filter=Q(date__range=(month_start, month_end))),
+        )
+
+        week_sets = WorkoutSet.objects.filter(
+            workout__user=request.user, workout__date__range=(week_start, week_end), completed=True
+        ).values("reps", "weight", "unit")
+        weight_this_week = Decimal("0")
+        for workout_set in week_sets:
+            weight_this_week += convert_weight(workout_set["reps"] * workout_set["weight"], workout_set["unit"], unit)
+
+        recent = workouts.select_related("user").prefetch_related("sets").order_by("-date", "-id")[:5]
+        recent_data = WorkoutSummarySerializer(recent, many=True).data
+
+        return Response({
+            "unit": unit,
+            "workouts_this_week": counts["week"],
+            "workouts_this_month": counts["month"],
+            "weight_this_week": round_weight(weight_this_week),
+            "last_workout": recent_data[0] if recent_data else None,
+            "recent_workouts": recent_data,
+            "personal_records": personal_records(request.user),
+        })
