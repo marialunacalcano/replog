@@ -29,4 +29,19 @@
     @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-background;
   }
   ::selection { @apply bg-accent text-background; }
+
+  /* iOS Safari draws date inputs as a native control with its own minimum width, so w-full
+     is ignored and the field sticks out. Without the native look it sizes like the other inputs. */
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    min-width: 0;
+    padding-block: 0.8125rem; /* 13px top and bottom: text centered, still the 52px of the other inputs */
+  }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+
+  /* While a modal is open, the page behind it can't scroll (iOS otherwise scrolls it under the
+     dialog when the keyboard opens, and taps stop matching what's on screen). */
+  html:has(dialog[open]) { overflow: hidden; }
 }

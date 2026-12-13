@@ -20,7 +20,7 @@ export default function ConfirmModal({ title, message, onConfirm, onCancel }) {
   };
 
   return (
-    <Modal title={title} onClose={onCancel}>
+    <Modal title={title} onClose={onCancel} centered>
       <div className="flex items-center gap-3">
         <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-danger/15 text-danger">
           <Trash2 aria-hidden="true" className="size-6" />

@@ -2,9 +2,15 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import { iconButton } from "./styles.js";
 
-// A centered dialog built on the browser's <dialog>: showModal() keeps keyboard focus inside,
+// A dialog built on the browser's <dialog>: showModal() keeps keyboard focus inside,
 // Escape closes it, and focus goes back to the button that opened it.
-export default function Modal({ title, onClose, children }) {
+// Phones: pinned near the top (a vertically centered dialog jumps when the iOS keyboard opens).
+// It scrolls on its own (overscroll-contain stops that scroll passing to the page), and the
+// backdrop has no blur: iOS Safari can misplace taps on layers drawn over a backdrop-filter.
+// `centered` keeps it in the middle on phones too: only for dialogs without text fields
+// (the delete confirmation), where the keyboard never opens.
+export default function Modal({ title, onClose, children, centered = false }) {
+  const placement = centered ? "m-auto" : "mx-auto mt-[max(1rem,env(safe-area-inset-top))] mb-auto sm:my-auto";
   const dialogRef = useRef(null);
   const titleId = useId();
 
@@ -27,7 +33,7 @@ export default function Modal({ title, onClose, children }) {
 
   return (
     <dialog ref={dialogRef} onCancel={handleCancel} aria-labelledby={titleId}
-      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl border border-border bg-surface p-6 text-foreground shadow-modal backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      className={`${placement} w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-border bg-surface p-6 text-foreground shadow-modal backdrop:bg-black/70`}>
       <div className="mb-4 flex items-start justify-between gap-4">
         <h2 id={titleId} className="pt-2 text-xl font-semibold">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className={`${iconButton} -mr-3 -mt-1`}>
