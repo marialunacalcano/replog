@@ -33,7 +33,8 @@ export default function WorkoutsPage() {
   // The URL only updates once the loader finishes, so show the date being loaded meanwhile
   const shownParams =
     listLoading && navigation.location ? new URLSearchParams(navigation.location.search) : searchParams;
-  const tab = shownParams.get("tab") === "my" ? "my" : "history";
+  // My workouts is the default tab (no ?tab=); History is ?tab=history
+  const tab = shownParams.get("tab") === "history" ? "history" : "my";
   const date = shownParams.get("date") ?? "";
 
   // Change one value in the URL (?tab=, ?date=) and keep the others
@@ -84,7 +85,7 @@ export default function WorkoutsPage() {
       setMyWorkouts(null);
       setMyError("");
     }
-    setParam("tab", name === "my" ? "my" : "");
+    setParam("tab", name === "history" ? "history" : "");
   };
 
   const handleCreate = async (data) => {
@@ -134,8 +135,8 @@ export default function WorkoutsPage() {
     if (workouts.length === 0) {
       return (
         <EmptyState icon={ClipboardList} title="No workouts yet"
-          message="Your workout history will appear here once you log your first workout."
-          action={newWorkoutButton} />
+          message="Your workout history will appear here. Start a workout from My workouts."
+          action={<button type="button" onClick={() => openTab("my")} className={buttonSecondary}>Go to My workouts</button>} />
       );
     }
     return (
@@ -199,7 +200,7 @@ export default function WorkoutsPage() {
 
       {tab === "history" ? (
         <section id="panel-history" role="tabpanel" aria-labelledby="tab-history" className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end gap-3">
             <div className="w-full sm:w-64">
               <label htmlFor="date-filter" className={label}>Filter by date</label>
               <div className="flex items-center gap-1">
@@ -212,15 +213,18 @@ export default function WorkoutsPage() {
                 )}
               </div>
             </div>
-            <button type="button" onClick={() => setShowForm(true)} className={`${buttonPrimary} w-full sm:w-auto`}>
-              <Plus aria-hidden="true" className="size-5" />
-              New workout
-            </button>
           </div>
           {renderHistory()}
         </section>
       ) : (
         <section id="panel-my" role="tabpanel" aria-labelledby="tab-my" className="space-y-4">
+          {/* The empty state has its own New workout button, so this one hides there */}
+          {myWorkouts?.length !== 0 && (
+            <button type="button" onClick={() => setShowForm(true)} className={`${buttonPrimary} w-full sm:w-auto`}>
+              <Plus aria-hidden="true" className="size-5" />
+              New workout
+            </button>
+          )}
           {renderMyWorkouts()}
         </section>
       )}

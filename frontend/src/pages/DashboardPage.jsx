@@ -151,7 +151,7 @@ function Summary({ dashboard, repeating, repeatError, onRepeat }) {
         <section aria-labelledby="recent" className={card}>
           <div className="flex items-center justify-between gap-3">
             <h2 id="recent" className="text-xl font-semibold">Recent workouts</h2>
-            <Link to="/workouts" className={textLink}>
+            <Link to="/workouts?tab=history" className={textLink}>
               See all <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </div>
