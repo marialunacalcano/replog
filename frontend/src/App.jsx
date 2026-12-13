@@ -31,12 +31,14 @@ export default function App() {
 
   // A logged-out visitor on a private page sees nothing for the moment before the guard redirects
   const showPage = user || onAuthPage;
+  // The auth page fills the whole screen with its photo, so only the app pages get the centered column.
+  // The bottom padding keeps the last item above the phone's bottom navigation.
+  const mainStyle = user ? "mx-auto w-full max-w-5xl px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] lg:px-8 lg:pt-8 lg:pb-8" : "";
 
   return (
     <>
       {user && <NavBar onLogOut={handleLogOut} />}
-      {/* The bottom padding keeps the last item above the phone's bottom navigation */}
-      <main className={`mx-auto w-full max-w-5xl px-4 py-6 lg:px-8 lg:py-8 ${user ? "pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-8" : ""}`}>
+      <main className={mainStyle}>
         {changingPage ? <LoadingList /> : showPage && <Outlet context={{ user, setUser, logOut: handleLogOut }} />}
       </main>
       {user && <BottomNav />}

@@ -39,6 +39,8 @@ export const inputWithIcons = `${inputBase} pl-12 pr-12 min-h-[52px] ${normalBor
 
 export const inputWithButton = `${inputBase} pl-4 pr-12 min-h-[52px] ${normalBorder}`;
 
+export const inputWithLeadingIcon = `${inputBase} pl-12 pr-4 min-h-[52px] ${normalBorder}`;
+
 export const label = "block mb-2 text-sm font-medium";
 
 export const card = "bg-surface border border-border rounded-2xl p-4 lg:p-6 shadow-card";
