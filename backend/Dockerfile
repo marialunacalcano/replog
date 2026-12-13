@@ -11,8 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Collect admin/DRF static files into /app/staticfiles for WhiteNoise.
-# collectstatic only needs some SECRET_KEY to load settings; this one is never used at runtime.
-RUN SECRET_KEY=build-only-not-secret python manage.py collectstatic --noinput
+# Loading settings needs SECRET_KEY and REDIS_URL to exist. These placeholders only live for this
+# one command (collectstatic never connects to Redis) and are never used at runtime.
+RUN SECRET_KEY=build-only-not-secret REDIS_URL=redis://localhost:6379/0 python manage.py collectstatic --noinput
 
 EXPOSE 8000
 
