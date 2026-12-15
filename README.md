@@ -1,15 +1,135 @@
 # RepLog
 
-A workout tracker: log workouts by date, record each set's reps and weight, and see your progress.
+**Live app:** https://<your-domain> <!-- TODO: replace with the live HTTPS URL -->
 
-## Run locally (development)
+RepLog is a workout tracker for people who lift weights and want a simple way to log their training and see their progress, without spreadsheets or a paper notebook. You log a workout for a date, add sets with reps and weight, and RepLog keeps the history, totals and personal records for you. An exercise library with form videos helps you pick exercises and do them correctly.
+
+## Features
+
+- Sign up, log in and log out (token authentication); every workout is private to its owner
+- Log workouts by date, each with sets of reps and weight in **kg or lb** (preferred unit saved per user)
+- Edit and delete workouts and sets
+- **Repeat** a past workout to copy its sets to today
+- **Total weight lifted** for each workout
+- **Dashboard** with progress over time and personal records
+- **Exercise library**: search and filter by category, muscle and equipment; see each exercise's description and muscles worked
+- **Form videos**: a YouTube video showing proper form for each exercise
+
+## External APIs
+
+Both APIs are called **server-side** from Django (`api_app`) with `requests`, so the browser never talks to them directly and no key reaches the frontend. Responses are cached in **Redis** to keep the app fast and stay inside the YouTube quota.
+
+| API | Used for | Key | Cache |
+|---|---|---|---|
+| [wger](https://wger.de/en/software/api) | Exercise library: search and filter exercises by category, muscle and equipment; descriptions and muscles worked | Public, no key | 24 hours |
+| [YouTube Data API v3](https://developers.google.com/youtube/v3) | Finds a proper-form video for each exercise | `YOUTUBE_API_KEY`, kept on the server | 7 days |
+
+If either API is down or times out, the endpoint returns `503` with a friendly message.
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| Infrastructure | Docker Compose, Nginx, Gunicorn |
+| Backend | Django, Django REST Framework, Psycopg3, requests |
+| Data | PostgreSQL, Redis (cache) |
+| Frontend | React, Vite, Tailwind CSS, axios |
+
+Nginx (port 80) serves the React app and proxies `/api/` to the Django container.
+
+## Run locally
+
+**Requirements:** Docker Desktop (includes Docker Compose) and Git.
+
+1. Clone the repo:
+
+   ```bash
+   git clone https://github.com/marialunacalcano/replog.git
+   cd replog
+   ```
+
+2. Create your `.env` and fill in the values (see [Environment variables](#environment-variables)):
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   - **`SECRET_KEY`**: generate one with
+     ```bash
+     python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+     ```
+   - **`YOUTUBE_API_KEY`**: in the [Google Cloud Console](https://console.cloud.google.com/), create a project, open **APIs & Services → Library**, enable **YouTube Data API v3**, then go to **Credentials → Create credentials → API key**. Copy the key into `.env`. The free quota allows about 100 searches a day.
+   - Example local values: `DEBUG=True`, `ALLOWED_HOSTS=localhost,127.0.0.1`, `CSRF_TRUSTED_ORIGINS=http://localhost`, `CORS_ALLOWED_ORIGINS=http://localhost`, `DATABASE_URL=postgres://<POSTGRES_USER>:<POSTGRES_PASSWORD>@db:5432/<POSTGRES_DB>`, `REDIS_URL=redis://redis:6379/0`.
+
+3. Start the app and create the database tables:
+
+   ```bash
+   docker compose up --build
+   docker compose exec backend python manage.py migrate   # in a second terminal, first run only
+   ```
+
+4. Open **http://localhost** and sign up.
+
+### Run the tests
 
 ```bash
-cp .env.example .env   # then fill in the values
-docker compose up --build
+docker compose exec backend python manage.py test
 ```
 
-Open http://localhost/.
+The tests use `APITestCase` and mock the wger and YouTube calls, so they don't need internet access or an API key.
+
+## Environment variables
+
+Every variable in `.env.example`. Never commit `.env`.
+
+| Variable | What it's for |
+|---|---|
+| `SECRET_KEY` | Django's secret key for signing; a long random string |
+| `DEBUG` | `True` for local development, `False` in production |
+| `ALLOWED_HOSTS` | Comma-separated hostnames Django will serve (e.g. `localhost`, the server IP, the domain) |
+| `CSRF_TRUSTED_ORIGINS` | Comma-separated origins trusted for CSRF (e.g. `http://localhost`, `https://<domain>`) |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated origins allowed to call the API from a browser |
+| `POSTGRES_DB` | Name of the PostgreSQL database the `db` container creates |
+| `POSTGRES_USER` | PostgreSQL user |
+| `POSTGRES_PASSWORD` | PostgreSQL password |
+| `DATABASE_URL` | Connection string Django uses: `postgres://<user>:<password>@db:5432/<db>` |
+| `REDIS_URL` | Redis connection for the cache: `redis://redis:6379/0` |
+| `YOUTUBE_API_KEY` | YouTube Data API v3 key for form videos (server-side only) |
+
+## API endpoints
+
+All under `/api/v1/`. Every endpoint except sign up and log in needs the header `Authorization: Token <token>`. Workouts and sets are scoped to the logged-in user; another user's record returns `404`.
+
+| Method | Endpoint | What it does |
+|---|---|---|
+| POST | `users/create/` | Sign up → `201` with token |
+| POST | `users/login/` | Log in → `200` with token |
+| POST | `users/logout/` | Log out (deletes the token) → `204` |
+| GET, PATCH | `users/` | Current user; update e.g. preferred unit |
+| GET, POST | `workouts/` | List workouts (`?date=YYYY-MM-DD` filter) / create one |
+| GET, PUT, PATCH, DELETE | `workouts/<id>/` | Read, update or delete one workout |
+| GET | `workouts/my/` | Latest workout of each name (the "My workouts" templates) |
+| POST | `workouts/<id>/repeat/` | Copy a workout and its sets to a new workout → `201` |
+| GET, POST | `workouts/<id>/sets/` | List / add sets of a workout |
+| GET, PUT, PATCH, DELETE | `workouts/<id>/sets/<set_id>/` | Read, update or delete one set |
+| GET | `dashboard/` | Progress and personal records summary |
+| GET | `exercises/` | Search wger exercises (`?search=`, `?category=`, `?muscle=`, `?equipment=`) |
+| GET | `exercises/filters/` | Categories, muscles and equipment for the filters |
+| GET | `exercises/<wger_id>/` | One exercise: description and muscles worked |
+| GET | `exercises/<wger_id>/video/` | A YouTube form video for the exercise |
+
+## Claude Code configuration
+
+This project was built with [Claude Code](https://claude.com/claude-code). The configuration is checked in so anyone working on the repo gets the same setup. Project conventions are in `CLAUDE.md`.
+
+- **`.claude/settings.json`**: permissions. *Allows* `docker compose exec backend python manage.py test` to run without a prompt; *denies* reading `.env` (`Read(./.env)`, `Read(./**/.env)`, `cat .env`) so secrets never enter the conversation.
+- **Skills (`.claude/skills/`)**
+  - `drf-endpoint`: the recipe for adding or changing a REST endpoint the RepLog way: model, serializer, `AllX` / `AX` APIViews scoped to `request.user`, `/api/v1/` URLs, status codes, and `APITestCase` tests.
+  - `save-step`: end-of-step save, run only when typed as `/save-step [message]`: runs the backend tests, checks `git status` for secrets, commits and pushes to `main`.
+- **Agent (`.claude/agents/`)**
+  - `api-reviewer`: a read-only reviewer (Read, Grep, Glob) that checks the Django endpoints for REST URLs, status codes, per-user ownership, `400` validation, success and failure tests, and secrets in code. It reports problems and never edits files.
+- **MCP server (`.mcp.json`)**
+  - `playwright` (`npx @playwright/mcp@latest`): lets Claude open the app in a real browser to click through pages and take screenshots to check the UI.
 
 ## Deploy to EC2
 
@@ -24,18 +144,39 @@ ssh -i replog-key.pem ubuntu@<ec2-ip>
 
 ### 2. Install Docker (Ubuntu 24.04)
 
+Docker's official apt repository, with the `docker-ce` packages (Engine, CLI and the Compose plugin):
+
 ```bash
-sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
-sudo usermod -aG docker ubuntu
-exit   # log out and SSH back in so the docker group applies
+# Docker's GPG key
+sudo apt update
+sudo apt install -y ca-certificates curl git
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Docker's apt repository
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl status docker   # should show "active (running)"
 ```
 
-`systemctl is-enabled docker` should print `enabled`. That means Docker starts on boot, and `restart: always` then brings the containers back.
+Optional check: `sudo docker run hello-world`.
+
+Docker commands on the server are run with `sudo`. `systemctl is-enabled docker` should print `enabled`. That means Docker starts on boot, and `restart: always` then brings the containers back.
 
 ### 3. Clone the repo
 
 ```bash
-git clone https://github.com/<your-user>/replog.git
+git clone https://github.com/marialunacalcano/replog.git
 cd replog
 ```
 
@@ -63,13 +204,13 @@ Never commit this file.
 ### 5. Start the app
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+sudo docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 The backend runs `migrate` every time it starts, then starts Gunicorn. To create an admin user:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser
+sudo docker compose -f docker-compose.prod.yml exec backend python manage.py createsuperuser
 ```
 
 ### 6. Check it
@@ -82,12 +223,12 @@ docker compose -f docker-compose.prod.yml exec backend python manage.py createsu
 
 ```bash
 git pull
-docker compose -f docker-compose.prod.yml up -d --build
+sudo docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 ### Logs
 
 ```bash
-docker compose -f docker-compose.prod.yml logs -f backend
-docker compose -f docker-compose.prod.yml logs -f nginx
+sudo docker compose -f docker-compose.prod.yml logs -f backend
+sudo docker compose -f docker-compose.prod.yml logs -f nginx
 ```
