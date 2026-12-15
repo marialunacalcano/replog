@@ -1,6 +1,6 @@
 # RepLog
 
-**Live app:** https://<your-domain> <!-- TODO: replace with the live HTTPS URL -->
+**Live app:** https://myreplog.duckdns.org
 
 RepLog is a workout tracker for people who lift weights and want a simple way to log their training and see their progress, without spreadsheets or a paper notebook. You log a workout for a date, add sets with reps and weight, and RepLog keeps the history, totals and personal records for you. An exercise library with form videos helps you pick exercises and do them correctly.
 
@@ -35,7 +35,7 @@ If either API is down or times out, the endpoint returns `503` with a friendly m
 | Data | PostgreSQL, Redis (cache) |
 | Frontend | React, Vite, Tailwind CSS, axios |
 
-Nginx (port 80) serves the React app and proxies `/api/` to the Django container.
+Nginx serves the React app and proxies `/api/` to the Django container. In production it serves HTTPS on port 443 and redirects port 80 to it.
 
 ## Run locally
 
@@ -133,7 +133,7 @@ This project was built with [Claude Code](https://claude.com/claude-code). The c
 
 ## Deploy to EC2
 
-Production uses `docker-compose.prod.yml`: Django runs under Gunicorn, and Nginx serves the built React app and proxies `/api/`, `/admin/` and `/static/` to Django. Only port 80 is open to the internet.
+Production uses `docker-compose.prod.yml`: Django runs under Gunicorn, and Nginx serves the built React app and proxies `/api/`, `/admin/` and `/static/` to Django. Nginx listens on ports 80 and 443; port 80 only redirects to `https://myreplog.duckdns.org`.
 
 ### 1. Connect to the server
 
@@ -191,7 +191,7 @@ nano .env
 |---|---|
 | `SECRET_KEY` | A new long random string: `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
 | `DEBUG` | `False` |
-| `ALLOWED_HOSTS` | `<ec2-ip>` (comma-separated; add the domain later) |
+| `ALLOWED_HOSTS` | `<ec2-ip>` (comma-separated; the domain is added in step 7) |
 | `CSRF_TRUSTED_ORIGINS` | `http://<ec2-ip>` |
 | `CORS_ALLOWED_ORIGINS` | `http://<ec2-ip>` |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Your choice; use a strong password |
@@ -218,6 +218,72 @@ sudo docker compose -f docker-compose.prod.yml exec backend python manage.py cre
 - `http://<ec2-ip>/` shows the app; you can register and log in
 - `http://<ec2-ip>/admin/` shows the styled admin login
 - `sudo reboot`, wait a minute, and the app is back by itself
+
+### 7. HTTPS with Let's Encrypt
+
+The domain `myreplog.duckdns.org` points at the EC2 IP. Certbot's **standalone** mode briefly runs its own web server on port 80 to prove you own the domain, so the containers are stopped while it runs. The certificate is saved in `/etc/letsencrypt/live/myreplog.duckdns.org/`, which `docker-compose.prod.yml` mounts read-only into the Nginx container.
+
+**a. Check disk space and clean up Docker.** A small instance fills up with old images and build cache:
+
+```bash
+df -h
+sudo docker system prune -a   # removes stopped containers, unused images and build cache; volumes (the database) are kept
+```
+
+**b. Install Certbot with snap:**
+
+```bash
+sudo snap install --classic certbot
+sudo ln -s /snap/bin/certbot /usr/bin/certbot
+```
+
+**c. Stop the containers** so port 80 is free:
+
+```bash
+cd ~/replog
+sudo docker compose -f docker-compose.prod.yml down
+```
+
+**d. Get the certificate:**
+
+```bash
+sudo certbot certonly --standalone -d myreplog.duckdns.org
+```
+
+**e. Add the renewal hooks.** Certbot renews the certificate automatically before it expires (every 90 days). Renewal also needs port 80, so these hooks stop the app before renewing and start it again afterwards. `sudo sh -c '... > file'` makes the `>` redirect run as root, so the files are actually created:
+
+```bash
+sudo sh -c 'printf "#!/bin/sh\ndocker compose -f /home/ubuntu/replog/docker-compose.prod.yml down\n" > /etc/letsencrypt/renewal-hooks/pre/replog-down.sh'
+sudo sh -c 'printf "#!/bin/sh\ndocker compose -f /home/ubuntu/replog/docker-compose.prod.yml up -d\n" > /etc/letsencrypt/renewal-hooks/post/replog-up.sh'
+sudo chmod +x /etc/letsencrypt/renewal-hooks/pre/replog-down.sh /etc/letsencrypt/renewal-hooks/post/replog-up.sh
+cat /etc/letsencrypt/renewal-hooks/pre/replog-down.sh /etc/letsencrypt/renewal-hooks/post/replog-up.sh   # check both files
+sudo certbot renew --dry-run   # test a renewal, hooks included
+```
+
+**f. Update `.env`** (`nano .env`):
+
+| Variable | Value |
+|---|---|
+| `ALLOWED_HOSTS` | `myreplog.duckdns.org,<ec2-ip>` |
+| `CSRF_TRUSTED_ORIGINS` | `https://myreplog.duckdns.org` |
+| `CORS_ALLOWED_ORIGINS` | `https://myreplog.duckdns.org` |
+
+**g. Get the HTTPS config and start the app:**
+
+```bash
+git pull
+sudo docker compose -f docker-compose.prod.yml up -d --build
+```
+
+**h. Check Nginx's config:**
+
+```bash
+sudo docker exec nginx-container nginx -t
+```
+
+Then open **https://myreplog.duckdns.org**. `http://myreplog.duckdns.org` and `http://<ec2-ip>` should redirect to it.
+
+**i. If HTTPS doesn't load**, the subnet's Network ACL may be blocking port 443 (even when the security group allows it). In the AWS console go to **VPC → Subnets →** your instance's subnet **→ Network ACL → Edit inbound rules** and add a rule allowing **HTTPS (TCP 443)** from `0.0.0.0/0`.
 
 ### Update after a new push
 

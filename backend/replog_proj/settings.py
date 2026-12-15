@@ -40,6 +40,14 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS")
 # Origins allowed to send POST forms (admin login) through Nginx, e.g. http://<ec2-ip>
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
+# Nginx terminates HTTPS and tells Django the original scheme in X-Forwarded-Proto
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# In production, cookies are only sent over HTTPS
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+
 
 # Application definition
 

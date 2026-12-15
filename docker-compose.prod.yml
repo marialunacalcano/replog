@@ -35,9 +35,9 @@ services:
     restart: always
     ports:
       - "80:80"
-      # - "443:443"                              # Step 11 (HTTPS)
-    # volumes:
-    #   - /etc/letsencrypt:/etc/letsencrypt:ro   # Step 11 (Certbot certificates)
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro   # Certbot certificates, read-only
     depends_on:
       - backend
 
